@@ -213,6 +213,25 @@ class CsvExpressionsSuite extends SparkFunSuite with ExpressionEvalHelper {
     checkEvaluation(StructsToCsv(Map.empty, struct, UTC_OPT), "1")
   }
 
+  test("SPARK-63236: to_csv quotes a value that runs into a delimiter of several characters") {
+    val schema = new StructType().add("a", StringType).add("b", StringType)
+    Seq("||" -> "a|", "||" -> "|", ";;" -> "a;", "#|#" -> "a#|", "||" -> "a|b", "||" -> "a||b",
+      "|" -> "a|", "~|" -> "a|").foreach { case (sep, value) =>
+      val options = Map("sep" -> sep)
+      val row = create_row(value, "next")
+      val csv = StructsToCsv(options, Literal.create(row, schema), UTC_OPT)
+      checkEvaluation(CsvToStructs(schema, options, csv, UTC_OPT), row)
+    }
+
+    // Without a quote character the value stays as it is.
+    checkEvaluation(
+      StructsToCsv(
+        Map("sep" -> "||", "quote" -> ""),
+        Literal.create(create_row("a|b", "next"), schema),
+        UTC_OPT),
+      "a|b||next")
+  }
+
   test("to_csv null input column") {
     val schema = StructType(StructField("a", IntegerType) :: Nil)
     val struct = Literal.create(null, schema)

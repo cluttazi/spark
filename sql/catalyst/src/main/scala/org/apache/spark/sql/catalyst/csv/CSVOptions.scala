@@ -382,6 +382,12 @@ class CSVOptions(
     writerSettings.setSkipEmptyLines(true)
     writerSettings.setQuoteAllFields(quoteAll)
     writerSettings.setQuoteEscapingEnabled(escapeQuotes)
+    // The writer quotes a value that contains the whole delimiter. With a delimiter of several
+    // characters that is not enough: in `a|` followed by `||`, a reader finds the delimiter one
+    // character too early. This needs the first character of the delimiter in the value.
+    if (delimiter.length > 1 && quote != '\u0000') {
+      writerSettings.setQuotationTriggers(delimiter.charAt(0))
+    }
     writerSettings.setErrorContentLength(maxErrorContentLength)
     writerSettings
   }
